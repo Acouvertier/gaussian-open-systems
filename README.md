@@ -12,6 +12,12 @@ A Python framework for modeling Gaussian continuous-variable (CV) open quantum s
 pip install gaussian-open-systems
 ```
 
+Note: the package installs as `gaussian-open-systems` but is imported as `gaussian_systems`:
+
+```python
+import gaussian_systems
+```
+
 ---
 
 The library is designed for problems where the structure of the Gaussian channel is central: it evolves mean vectors and covariance matrices exactly under quadratic Hamiltonians and Lindblad dissipation, and extends naturally to finite-memory environments via pseudomode embeddings.
@@ -50,7 +56,7 @@ Key capabilities:
 
 ---
 
-# Quickstart Example
+## Quickstart Example
 
 ```python
 import numpy as np
@@ -59,8 +65,8 @@ from gaussian_systems.systems import GaussianCVSystem # API layer that contains 
 
 # State
 state = GaussianCVState.vacuum(2) # Initialize the state as 2 vacuum modes
-state.single_mode_squeeze((1.0,0.0), 1) # Squeeze mode #1 along it's position quadrature
-state.single_mode_squeeze((1.0,np.pi), 2) # Squeeze mode #2 along it's momentum quadrature
+state.single_mode_squeeze((1.0,0.0), 1) # Squeeze mode #1 along its position quadrature
+state.single_mode_squeeze((1.0,np.pi), 2) # Squeeze mode #2 along its momentum quadrature
 
 # System
 system = GaussianCVSystem.free_evolution(2, np.array([0.0, 0.0])) # Initialize the system without any dynamics
@@ -193,7 +199,7 @@ solution = system.evolve_state(state, t_eval)
 ```
 
 Evolution is computed exactly using matrix exponentials of the drift and diffusion generators.
-Covariance matrices are validated for quantum physicality at each step
+Covariance matrices are validated for quantum physicality at each step.
 
 ---
 
@@ -209,7 +215,7 @@ entropy = solution.entropy_time_trace()
 Available metrics:
 - **Logarithmic negativity** (two-mode entanglement)
 - **Purity**
-- **Rény-2 entropy**
+- **Rényi-2 entropy**
 - **n-mode Gaussian fidelity (Uhlmann)**
 
 All metrics support subsystem-level evaluation.
@@ -243,15 +249,15 @@ Two levels of validity are distinguished:
 - **Classical**: covariance is positive semidefinite
 - **Quantum**: covariance satisfies the uncertainty relation
 
-Quantum physicality is enforced during evolution
+Quantum physicality is enforced during evolution.
 
 ---
 
-# Finite-Memory Environments
+## Finite-Memory Environments
 
 Finite correlation-time environments can be modeled using a single-pole Ornstein-Uhlenbeck kernel. This is implemented using an exact pseudomode embedding process. This can be extended to multi-pole expansions via repeated embedding. The embedding process is implemented such that:
 
-- system and state are augmented from $n$-dimenions to ($n+1$)-dimenions, with the auxiliary mode take the ($n+1$)-index.
+- system and state are augmented from $n$ to $n+1$ modes, with the auxiliary mode taking the ($n+1$)-index.
 - non-Markovian dynamics become embedded in an enlarged Markovian framework.
 
 ---
@@ -266,15 +272,21 @@ Finite correlation-time environments can be modeled using a single-pole Ornstein
 
 ---
 
-## Installation
+## Development Install
 
-Clone the repository and install dependencies in your preferred environment.
+To work on the library itself, clone the repository and install it in editable mode:
 
-pip install numpy scipy matplotlib
+```bash
+git clone https://github.com/Acouvertier/gaussian-open-systems.git
+cd gaussian-open-systems
+pip install -e .
+```
 
-(Optional) for development and documentation:
+Optional, for building the documentation:
 
-pip install sphinx myst-parser numpydoc
+```bash
+pip install sphinx myst-parser sphinx-autodoc-typehints numpydoc
+```
 
 ---
 
@@ -294,13 +306,15 @@ The library is designed to remain lightweight and relies only on standard scient
 
 The codebase is organized as a modular package:
 
-gaussian_systems/  
-├── initial_state.py   # Gaussian state construction and transformations  
-├── systems.py         # Hamiltonian, dissipation, and evolution engine  
-├── solution.py        # Time-resolved solution container  
-├── metrics.py         # Entanglement, purity, entropy, fidelity  
-├── conventions.py     # Phase-space ordering and subsystem utilities  
-├── _validation.py     # Internal validation and safety checks  
+```text
+gaussian_systems/
+├── initial_state.py   # Gaussian state construction and transformations
+├── systems.py         # Hamiltonian, dissipation, and evolution engine
+├── solution.py        # Time-resolved solution container
+├── metrics.py         # Entanglement, purity, entropy, fidelity
+├── conventions.py     # Phase-space ordering and subsystem utilities
+└── _validation.py     # Internal validation and safety checks
+```
 
 This structure separates:
 

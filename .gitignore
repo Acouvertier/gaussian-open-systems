@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+.virtual_documents/
+
+# Docs (built by GitHub Actions)
+docs/_build/
+
+# Environments
+.venv/
+venv/
+.env
