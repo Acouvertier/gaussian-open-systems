@@ -15,6 +15,16 @@ dependencies = [
     "matplotlib",
 ]
 
+[project.optional-dependencies]
+test = ["pytest", "nbclient", "nbformat", "ipykernel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+markers = ["slow: executes notebooks (deselect with -m 'not slow')"]
+addopts = "-m 'not slow'"
+filterwarnings = ["error"]
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
