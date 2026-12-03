@@ -16,3 +16,6 @@ docs/_build/
 .venv/
 venv/
 .env
+
+# Editor
+.vscode/
