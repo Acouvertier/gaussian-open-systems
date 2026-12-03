@@ -549,8 +549,8 @@ class GaussianCVSystem:
         """
         _valid_system(hamiltonian_matrix, lindblad_matrix)
         self.n = (hamiltonian_matrix.shape[0]) // 2
-        self._hamiltonian_matrix = hamiltonian_matrix.copy()
-        self._lindblad_matrix = lindblad_matrix.copy()
+        self._hamiltonian_matrix = hamiltonian_matrix.astype(np.float64)
+        self._lindblad_matrix = lindblad_matrix.astype(np.complex128)
 
     @classmethod
     def free_evolution(cls,n:Integral, frequency_array:npt.NDArray[np.float64]| None = None) -> "GaussianCVSystem":

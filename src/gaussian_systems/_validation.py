@@ -918,7 +918,7 @@ def _valid_hamiltonian_parameter(coefficient: Real) -> None:
     """
     _require_real_scalar(coefficient, 'coupling coefficient')
 
-def _valid_subsystem(n:Integral, mode_id: Integral|tuple[Integral,...]) -> None:
+def _valid_subsystem(n:Integral, mode_id: tuple[Integral,...]) -> None:
     """
     Validate a subsystem specification for an n-mode system.
 
@@ -931,9 +931,9 @@ def _valid_subsystem(n:Integral, mode_id: Integral|tuple[Integral,...]) -> None:
     ----------
     n : Integral
         The total number of modes in the system. Must be strictly positive.
-    mode_id : Integral or tuple of Integral
-        The subsystem specification to validate. This may be either a single
-        mode index or a tuple of mode indices.
+    mode_id : tuple of Integral
+        The subsystem specification to validate. This may be a tuple of mode indices, 
+        single mode would be (k,).
 
     Raises
     ------
@@ -949,12 +949,9 @@ def _valid_subsystem(n:Integral, mode_id: Integral|tuple[Integral,...]) -> None:
     Duplicate indices are permitted unless ruled out elsewhere.
     """
     _valid_mode_number(n)
-    if not isinstance(mode_id, tuple) and not isinstance(mode_id, Integral):
-        raise TypeError(f"subsystem must be either a single integer mode index or a tuple of integer mode indices, got {type(mode_id)}.")
-    if isinstance(mode_id, tuple):
-        _valid_indices(n, mode_id)
-    else:
-        _valid_indices(n,(mode_id,))
+    if not (isinstance(mode_id, tuple) and all(isinstance(m, Integral) for m in mode_id)):
+        raise TypeError(f"subsystem must be a tuple of integer mode indices, got {type(mode_id)}.")
+    _valid_indices(n, mode_id)
 
 def _valid_term_inputs(n:Integral, mode_id: tuple[Integral,Integral], coefficient: Real) -> None:
     """
@@ -1093,7 +1090,7 @@ def _valid_system(ham: Array, M: Array) -> None:
     if ham.shape != M.shape:
         raise ValueError(f"hamiltonian and Lindblad Gram matrix must have matching shapes, got {ham.shape} and {M.shape}.")
 
-def _valid_single_pole_input(n:Integral, subsystem:Integral|tuple[Integral,...], coupling_types:tuple[str,...], memory_rate:Real, env_freq:Real, thermal_occupation:Real) -> None:
+def _valid_single_pole_input(n:Integral, subsystem:tuple[Integral,...], coupling_types:tuple[str,...], memory_rate:Real, env_freq:Real, thermal_occupation:Real) -> None:
     """
     Validate inputs for a single-pole environment model.
 
@@ -1105,8 +1102,8 @@ def _valid_single_pole_input(n:Integral, subsystem:Integral|tuple[Integral,...],
     ----------
     n : Integral
         The total number of modes in the system. Must be strictly positive.
-    subsystem : Integral or tuple of Integral
-        The subsystem indices to which the environment couples.
+    subsystem : tuple of Integral
+        The subsystem indice(s) to which the environment couples.
     coupling_types : tuple of str
         The types of coupling for each mode in the subsystem. Must have
         the same length as the number of coupled modes.
@@ -1136,10 +1133,9 @@ def _valid_single_pole_input(n:Integral, subsystem:Integral|tuple[Integral,...],
     _require_real_scalar(env_freq, 'environmental frequency')
     _require_positive_real_scalar(memory_rate, 'memory rate')
     _valid_subsystem(n, subsystem)
-    if isinstance(subsystem,tuple):
-        coupled_mode_count = len(subsystem)
-    else:
-        coupled_mode_count = 1
+    
+    coupled_mode_count = len(subsystem)
+    
     _require_tuple_length(coupling_types, coupled_mode_count, 'coupling types')
     
     if not all(elt in _ALLOWED_COUPLING_TYPES for elt in coupling_types):

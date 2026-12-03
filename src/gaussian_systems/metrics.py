@@ -212,7 +212,7 @@ def _logdet_spd(matrix:npt.NDArray[np.float64]) -> np.float64:
     _require_symmetric(matrix, "provided matrix")
     try:
         L = cholesky(matrix)
-    except Expection as e:
+    except Exception as e:
         raise ValueError(f"cholesky expected a matrix that is approximately positive. Got {matrix}") from e
     logdet_val = 2*np.sum(np.log(np.diagonal(L)))
     return logdet_val
@@ -269,21 +269,63 @@ def _fidelity_fixed_parts(mean_covariance_tuple1:tuple[npt.NDArray[np.float64],n
     sigma = _sigma_matrix(covariance1,covariance2)
     return (np.real_if_close(_logdet_spd(sigma)),np.real_if_close(-0.25*du@(solve(sigma,du))))
 
-def _calculate_log_lambda(covariance_matrix1:npt.NDArray[np.float64],covariance_matrix2:npt.NDArray[np.float64])  -> np.float64:
+def _calculate_lambda(covariance_matrix1:npt.NDArray[np.float64],covariance_matrix2:npt.NDArray[np.float64])  -> np.float64:
+    """
+    Compute the Lambda invariant for Gaussian fidelity.
+
+    This function evaluates
+
+        Lambda = 2^(2n) * det(V1 + (i/2) Ω) * det(V2 + (i/2) Ω),
+
+    where ``V1`` and ``V2`` are physical Gaussian covariance matrices and
+    ``Ω`` is the canonical symplectic form in the x-then-p phase-space ordering
+
+        (x_1, ..., x_n, p_1, ..., p_n).
+
+    Parameters
+    ----------
+    covariance_matrix1 : numpy.ndarray
+        The first physical covariance matrix of shape (2n, 2n).
+    covariance_matrix2 : numpy.ndarray
+        The second physical covariance matrix of shape (2n, 2n).
+
+    Returns
+    -------
+    float
+        The Lambda invariant. Non-negative by construction.
+
+    Raises
+    ------
+    ValueError
+        If either covariance matrix is not physical or if the two matrices
+        have different dimensions.
+
+    Notes
+    -----
+    For a physical covariance matrix, V + (i/2) Ω is Hermitian positive
+    semidefinite, so its determinant is real and equals the product of
+    (ν_k^2 - 1/4) over the symplectic eigenvalues ν_k. It vanishes whenever
+    any ν_k = 1/2, in particular for every pure state, so Lambda = 0 if
+    either input is pure.
+
+    Each determinant is computed directly rather than through its logarithm,
+    so this exact zero is handled without log(0) warnings. Round-off can
+    leave a small imaginary part or a slightly negative real part, so the
+    real part is taken and clipped at zero before the product is formed.
+    """
     _matching_covariances(covariance_matrix1, covariance_matrix2)
     n = covariance_matrix1.shape[0] // 2
     omega = symplectic_matrix(n)
 
-    sign1, logabsdet1 = np.linalg.slogdet(covariance_matrix1 + 0.5j * omega)
-    sign2, logabsdet2 = np.linalg.slogdet(covariance_matrix2 + 0.5j * omega)
-    
-    return np.real_if_close((2 * n) * np.log(2) + np.log(sign1) + np.log(sign2) + logabsdet1 + logabsdet2)
+    det1 = np.linalg.det(covariance_matrix1 + 0.5j * omega)
+    det2 = np.linalg.det(covariance_matrix2 + 0.5j * omega)
 
-def _calculate_log_gamma(covariance_matrix1:npt.NDArray[np.float64],covariance_matrix2:npt.NDArray[np.float64])  -> np.float64:
-    _matching_covariances(covariance_matrix1, covariance_matrix2)
-    n = (covariance_matrix1.shape)[0]//2
-    gamma = _gamma_matrix(covariance_matrix1, covariance_matrix2)
-    gammaSign, gammaVal = np.linalg.slogdet(gamma)
+    pruned_det1, pruned_det2 = np.maximum([np.real(det1), np.real(det2)], 0)
+
+    
+    return 2**(2*n) * pruned_det1 * pruned_det2
+
+def _calculate_gamma(covariance_matrix1:npt.NDArray[np.float64],covariance_matrix2:npt.NDArray[np.float64])  -> np.float64:
     """
     Compute the logarithm of the Gamma invariant for Gaussian fidelity.
 
@@ -325,7 +367,12 @@ def _calculate_log_gamma(covariance_matrix1:npt.NDArray[np.float64],covariance_m
     numerical error. This function is intended for internal use in
     log-domain Gaussian fidelity calculations.
     """
-    return np.real_if_close((2 * n) * np.log(2) + np.log(gammaSign) + gammaVal)
+    _matching_covariances(covariance_matrix1, covariance_matrix2)
+    n = (covariance_matrix1.shape)[0]//2
+    gamma = _gamma_matrix(covariance_matrix1, covariance_matrix2)
+    det_gamma = np.maximum(np.real(np.linalg.det(gamma)),0)
+
+    return 2**(2*n)*det_gamma
 
 """PUBLIC"""
 
@@ -392,7 +439,7 @@ def compute_logarithmic_negativity(covariance_matrix:npt.NDArray[np.float64], su
     omega_matrix = symplectic_matrix(2)
     symplectic_form = 1j*omega_matrix@_ppt_matrix@sub_covariance@_ppt_matrix
     nu_min = np.min(np.abs(eigvals(symplectic_form)))
-    log_neg = np.max([0,-np.log(2*nu_min)])
+    log_neg = np.max([0.0,-np.log(2*nu_min)])
     return log_neg
     
 def state_purity(covariance_matrix:npt.NDArray[np.float64], subsystem:tuple[int,...]|None = None) -> Real:
@@ -552,10 +599,10 @@ def one_mode_gaussian_fidelity(mean_covariance_tuple1:tuple[npt.NDArray[np.float
     if covariance1.shape[0]//2 != 1:
         raise ValueError(f"Both inputs must single mode states. This means each covariance must be 2x2. Got {covariance1.shape[0]}.")
     covariance2 = mean_covariance_tuple2[1]
-    log_lambda = _calculate_log_lambda(covariance1,covariance2)
+    det_lambda = _calculate_lambda(covariance1,covariance2)
     log_delta, log_exponential_part = _fidelity_fixed_parts(mean_covariance_tuple1, mean_covariance_tuple2)
     
-    log_fid = np.log(np.sqrt(np.exp(log_lambda) + np.exp(log_delta)) + np.exp(0.5*log_lambda)) - log_delta + 2*log_exponential_part 
+    log_fid = np.log(np.sqrt(det_lambda + np.exp(log_delta)) + np.sqrt(det_lambda)) - log_delta + 2*log_exponential_part 
     return np.exp(log_fid)
     
 def two_mode_gaussian_fidelity(mean_covariance_tuple1:tuple[npt.NDArray[np.float64],npt.NDArray[np.float64]], mean_covariance_tuple2:tuple[npt.NDArray[np.float64],npt.NDArray[np.float64]]) -> Real:
@@ -626,10 +673,9 @@ def two_mode_gaussian_fidelity(mean_covariance_tuple1:tuple[npt.NDArray[np.float
         raise ValueError(f"Both inputs must two mode states. This means each covariance must be 4x4. Got {covariance1.shape[0]}.")
     log_delta, log_exponential_part = _fidelity_fixed_parts(mean_covariance_tuple1, mean_covariance_tuple2)
     covariance2 = mean_covariance_tuple2[1]
-    log_lambda = _calculate_log_lambda(covariance1,covariance2)
-    log_gamma = _calculate_log_gamma(covariance1,covariance2)
-    root_gamma_plus_root_lambda = np.exp(0.5*log_gamma) + np.exp(0.5*log_lambda)
-    root_gamma_plus_root_lambda = np.exp(0.5 * log_gamma) + np.exp(0.5 * log_lambda)
+    det_lambda = _calculate_lambda(covariance1,covariance2)
+    det_gamma = _calculate_gamma(covariance1,covariance2)
+    root_gamma_plus_root_lambda = np.sqrt(det_gamma) + np.sqrt(det_lambda)
     radicand = root_gamma_plus_root_lambda**2 - np.exp(log_delta)
     radicand = np.maximum(radicand, 0.0)
 
@@ -709,9 +755,11 @@ def n_mode_gaussian_fidelity(mean_covariance_tuple1:tuple[npt.NDArray[np.float64
     w_auxiliary = -  w1_w2_inv @ (np.identity(2*n) + w2@w1) 
     w_eigs = np.real(np.real_if_close(eigvals(w_auxiliary)))
 
+    w_eigs_pos = w_eigs[w_eigs > 0]
+
     tol = 1e-10
     log_terms = []
-    for wi in w_eigs:
+    for wi in w_eigs_pos:
         if wi < 1 - tol:
             raise ValueError(
                 f"Expected auxiliary eigenvalues satisfying w >= 1 up to tolerance. Got {wi}."

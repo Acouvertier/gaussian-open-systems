@@ -2,7 +2,7 @@ import math
 import numpy as np
 import numpy.typing as npt
 from numbers import Real, Integral 
-from scipy.linalg import issymmetric, eigvals
+from scipy.linalg import issymmetric, eigvalsh
 
 from ._validation import _valid_indices, _valid_mean_covariance, _valid_mode_number, _require_square_matrix, _valid_mean_vector, _valid_covariance_matrix, _require_real_scalar, _require_real_vector, _require_positive_real_scalar, _require_finite
 
@@ -383,7 +383,7 @@ def mean_subsystem(mean_vector:npt.NDArray[np.number], indices: tuple[Integral, 
     The returned ordering is (x-subsystem, p-subsystem), not interleaved.
     """
     if indices is None:
-        return mean_vector[:]
+        return mean_vector.copy()
     _valid_mean_vector(mean_vector)
     n = len(mean_vector)//2
     final_idx = index_list(n, indices)
@@ -425,7 +425,7 @@ def covariance_subsystem(covariance_matrix:npt.NDArray[np.number], indices: tupl
     The returned matrix follows the (x-subsystem, p-subsystem) ordering.
     """
     if indices is None:
-        return covariance_matrix[:]
+        return covariance_matrix.copy()
     _valid_covariance_matrix(covariance_matrix)
     n = (covariance_matrix.shape)[0]//2
     final_idx = index_list(n, indices)
@@ -475,7 +475,7 @@ def is_physical_covariance_matrix(covariance_matrix:npt.NDArray[np.float64], tol
         
     cov_sym = symmetrize_matrix(covariance_matrix)
     
-    eigs = np.real(eigvals(cov_sym + 0.5j*symplectic_matrix(n)))
+    eigs = eigvalsh(cov_sym + 0.5j*symplectic_matrix(n))
     return np.all(eigs >= -1*tol)
 
 def require_physical_covariance(covariance_matrix:npt.NDArray[np.float64]) -> None:
